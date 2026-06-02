@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Recipe Finder</title>
+
+<style>
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial;
+}
+
+body{
+background:#fff7ed;
+}
+
+header{
+background:linear-gradient(135deg,#ea580c,#fb923c);
+padding:60px 20px;
+text-align:center;
+color:white;
+}
+
+h1{
+font-size:50px;
+margin-bottom:10px;
+}
+
+.hero-grid{
+display:grid;
+grid-template-columns:repeat(4,1fr);
+gap:16px;
+max-width:1200px;
+margin:30px auto;
+padding:0 20px;
+}
+
+.hero-grid img{
+width:100%;
+height:180px;
+object-fit:cover;
+border-radius:18px;
+}
+
+.container{
+max-width:1200px;
+margin:auto;
+padding:30px;
+}
+
+.search-box{
+display:flex;
+gap:12px;
+margin-bottom:30px;
+}
+
+input{
+flex:1;
+padding:16px;
+border:none;
+border-radius:12px;
+font-size:16px;
+}
+
+button{
+padding:16px 24px;
+background:#ea580c;
+color:white;
+border:none;
+border-radius:12px;
+cursor:pointer;
+}
+
+.recipes-grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+gap:20px;
+}
+
+.recipe-card{
+background:white;
+border-radius:20px;
+overflow:hidden;
+cursor:pointer;
+box-shadow:0 8px 20px rgba(0,0,0,.08);
+}
+
+.recipe-card img{
+width:100%;
+height:220px;
+object-fit:cover;
+}
+
+.recipe-content{
+padding:18px;
+}
+
+.modal{
+display:none;
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,.7);
+justify-content:center;
+align-items:center;
+padding:20px;
+}
+
+.modal-content{
+background:white;
+max-width:800px;
+width:100%;
+padding:24px;
+border-radius:20px;
+max-height:90vh;
+overflow:auto;
+position:relative;
+}
+
+.modal-content img{
+width:100%;
+height:320px;
+object-fit:cover;
+border-radius:14px;
+margin:20px 0;
+}
+
+.close-btn{
+position:absolute;
+top:14px;
+right:14px;
+background:red;
+color:white;
+border:none;
+padding:10px;
+border-radius:10px;
+}
+
+.ingredients{
+line-height:1.8;
+margin:20px 0;
+}
+
+@media(max-width:768px){
+
+.hero-grid{
+grid-template-columns:repeat(2,1fr);
+}
+
+.search-box{
+flex-direction:column;
+}
+
+}
+</style>
+</head>
+<body>
+
+<header>
+
+<h1>🍲 Recipe Finder</h1>
+
+<p>Search any recipe and learn how to cook</p>
+
+<div class="hero-grid">
+
+<img src="https://images.unsplash.com/photo-1603133872878-684f208fb84b">
+
+<img src="https://images.unsplash.com/photo-1555939594-58d7cb561ad1">
+
+<img src="https://images.unsplash.com/photo-1565299624946-b28f40a0ae38">
+
+<img src="https://images.unsplash.com/photo-1547592180-85f173990554">
+
+</div>
+
+</header>
+
+<div class="container">
+
+<div class="search-box">
+
+<input
+id="searchInput"
+placeholder="Search e.g how to cook biryani"
+>
+
+<button onclick="searchRecipes()">
+Search
+</button>
+
+</div>
+
+<div
+id="recipesContainer"
+class="recipes-grid">
+</div>
+
+</div>
+
+<div id="recipeModal" class="modal">
+
+<div class="modal-content">
+
+<button
+class="close-btn"
+onclick="closeModal()">
+✕
+</button>
+
+<h2 id="modalTitle"></h2>
+
+<p id="modalMeta"></p>
+
+<img id="modalImage">
+
+<h3>Ingredients</h3>
+
+<div
+id="modalIngredients"
+class="ingredients">
+</div>
+
+<h3>👨‍🍳 How to Cook – Step by Step</h3>
+
+<p id="modalInstructions"></p>
+
+</div>
+
+</div>
+
+<script>
+
+const recipesContainer =
+document.getElementById(
+"recipesContainer"
+);
+
+window.onload=()=>{
+searchByKeyword("chicken");
+};
+
+async function searchRecipes(){
+
+let query=
+document.getElementById(
+"searchInput"
+).value
+.toLowerCase()
+.trim();
+
+query=query
+.replace("how to cook","")
+.replace("recipe for","")
+.trim();
+
+searchByKeyword(query);
+}
+
+async function searchByKeyword(query){
+
+if(!query)return;
+
+recipesContainer.innerHTML=
+"Loading...";
+
+const map={
+
+"kfc":"chicken",
+"hyderabadi biryani":"biryani",
+"hyderabad dum biryani":"biryani"
+
+};
+
+query=
+map[query]||query;
+
+try{
+
+let res=
+await fetch(
+`https://www.themealdb.com/api/json/v1/1/search.php?s=${query}`
+);
+
+let data=
+await res.json();
+
+if(!data.meals){
+
+res=
+await fetch(
+`https://www.themealdb.com/api/json/v1/1/filter.php?i=${query}`
+);
+
+data=
+await res.json();
+
+if(!data.meals){
+
+recipesContainer.innerHTML=
+"<h2>No recipes found</h2>";
+
+return;
+}
+
+const meals=
+await Promise.all(
+data.meals.slice(0,12).map(
+async meal=>{
+
+const detail=
+await fetch(
+`https://www.themealdb.com/api/json/v1/1/lookup.php?i=${meal.idMeal}`
+);
+
+const d=
+await detail.json();
+
+return d.meals[0];
+
+})
+);
+
+renderRecipes(meals);
+
+return;
+}
+
+renderRecipes(data.meals);
+
+}catch{
+
+recipesContainer.innerHTML=
+"Something went wrong";
+
+}
+}
+
+function renderRecipes(meals){
+
+recipesContainer.innerHTML="";
+
+meals.forEach(meal=>{
+
+const card=
+document.createElement("div");
+
+card.className=
+"recipe-card";
+
+card.innerHTML=`
+
+<img src="${meal.strMealThumb}">
+
+<div class="recipe-content">
+
+<h3>${meal.strMeal}</h3>
+
+<p>
+${meal.strCategory}
+</p>
+
+</div>
+`;
+
+card.onclick=
+()=>openModal(meal);
+
+recipesContainer.appendChild(card);
+
+});
+}
+
+function openModal(meal){
+
+document.getElementById(
+"modalTitle"
+).innerText=
+meal.strMeal;
+
+document.getElementById(
+"modalMeta"
+).innerText=
+`${meal.strCategory} • ${meal.strArea}`;
+
+document.getElementById(
+"modalImage"
+).src=
+meal.strMealThumb;
+
+let ingredients="";
+
+for(let i=1;i<=20;i++){
+
+let ingredient=
+meal[`strIngredient${i}`];
+
+let measure=
+meal[`strMeasure${i}`];
+
+if(
+ingredient &&
+ingredient.trim()
+){
+
+ingredients+=
+`• ${ingredient} ${measure}<br>`;
+
+}
+
+}
+
+document.getElementById(
+"modalIngredients"
+).innerHTML=
+ingredients;
+
+document.getElementById(
+"modalInstructions"
+).innerText=
+meal.strInstructions;
+
+document.getElementById(
+"recipeModal"
+).style.display=
+"flex";
+}
+
+function closeModal(){
+
+document.getElementById(
+"recipeModal"
+).style.display=
+"none";
+}
+
+</script>
+
+</body>
+</html>
